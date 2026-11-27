@@ -5,23 +5,41 @@ require_once 'config/koneksi.php';
 $keyword  = isset($_GET['cari']) ? trim($_GET['cari']) : '';
 $kategori = isset($_GET['kategori']) ? trim($_GET['kategori']) : '';
 
-// bangun query dinamis yang aman menggunakan Prepared Statement PDO
-$sql = "SELECT * FROM barang WHERE 1=1";
+// pagination
+$per_halaman = 20; 
+$halaman = max(1, (int) ($_GET['hal'] ?? 1));
+
+// kondisi filter (dipakai untuk hitung total dan ambil data)
+$where = " WHERE 1=1";
 $params = [];
 
 if ($keyword !== '') {
-    $sql .= " AND nama_barang LIKE :keyword";
+    $where .= " AND nama_barang LIKE :keyword";
     $params[':keyword'] = "%$keyword%";
 }
 
 if ($kategori !== '') {
-    $sql .= " AND kategori = :kategori";
+    $where .= " AND kategori = :kategori";
     $params[':kategori'] = $kategori;
 }
 
-$sql .= " ORDER BY id DESC";
-$stmt = $pdo->prepare($sql);
-$stmt->execute($params);
+// hitung total barang sesuai filter
+$stmt_total = $pdo->prepare("SELECT COUNT(*) FROM barang" . $where);
+$stmt_total->execute($params);
+$total_barang = (int) $stmt_total->fetchColumn();
+
+$total_halaman = max(1, (int) ceil($total_barang / $per_halaman));
+$halaman = min($halaman, $total_halaman);
+$offset = ($halaman - 1) * $per_halaman;
+
+// ambil data untuk halaman ini saja
+$stmt = $pdo->prepare("SELECT * FROM barang" . $where . " ORDER BY id DESC LIMIT :limit OFFSET :offset");
+foreach ($params as $key => $value) {
+    $stmt->bindValue($key, $value);
+}
+$stmt->bindValue(':limit', $per_halaman, PDO::PARAM_INT);
+$stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
+$stmt->execute();
 $daftar_barang = $stmt->fetchAll();
 
 $daftar_kategori = ['Kertas', 'Alat Tulis', 'Buku', 'Peralatan Kantor'];
@@ -133,14 +151,15 @@ $daftar_kategori = ['Kertas', 'Alat Tulis', 'Buku', 'Peralatan Kantor'];
         .card:hover { transform: translateY(-3px); box-shadow: 0 8px 20px rgba(0,0,0,0.06); }
         .card-img {
             width: 100%;
-            height: 170px;
+            aspect-ratio: 1 / 1;
             background-color: #F3F4F6;
+            padding: 5px;
             display: flex;
             align-items: center;
             justify-content: center;
             overflow: hidden;
         }
-        .card-img img { width: 100%; height: 100%; object-fit: cover; }
+        .card-img img { width: 100%; height: 100%; object-fit: contain; }
         .card-body { padding: 16px; flex: 1; display: flex; flex-direction: column; }
         .badge-kategori {
             font-size: 0.75rem;
@@ -183,6 +202,31 @@ $daftar_kategori = ['Kertas', 'Alat Tulis', 'Buku', 'Peralatan Kantor'];
             border: 1px solid #E5E7EB;
             color: #6B7280;
         }
+        .pagination {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 32px;
+}
+.page-link {
+    min-width: 38px;
+    padding: 8px 12px;
+    text-align: center;
+    border: 1px solid #D1D5DB;
+    border-radius: 8px;
+    background: #FFFFFF;
+    color: #374151;
+    text-decoration: none;
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+.page-link:hover, .page-link.active {
+    background-color: #1E3A8A;
+    color: #FFFFFF;
+    border-color: #1E3A8A;
+}
+.page-dots { padding: 8px 4px; color: #6B7280; }
     </style>
 </head>
 <body>
@@ -194,8 +238,8 @@ $daftar_kategori = ['Kertas', 'Alat Tulis', 'Buku', 'Peralatan Kantor'];
 
 <div class="container">
     <div class="hero">
-        <h1>Katalog Perlengkapan & Alat Tulis</h1>
-        <p>Cek ketersediaan stok barang secara real-time sebelum berkunjung ke UK Stationery </p>
+        <h1>Katalog Produk UK Stationery </h1>
+        <p>Cek harga dan ketersediaan stok barang secara real-time sebelum berkunjung ke UK Stationery </p>
 
         <form action="index.php" method="GET" class="search-box">
             <?php if ($kategori !== ''): ?>
@@ -256,6 +300,44 @@ $daftar_kategori = ['Kertas', 'Alat Tulis', 'Buku', 'Peralatan Kantor'];
                 </div>
             <?php endforeach; ?>
         </div>
+        <?php if ($total_halaman > 1): ?>
+    <?php
+        // pertahankan pencarian dan filter saat pindah halaman
+        $query_dasar = [];
+        if ($keyword !== '')  $query_dasar['cari'] = $keyword;
+        if ($kategori !== '') $query_dasar['kategori'] = $kategori;
+
+        $buat_url = function (int $hal) use ($query_dasar) {
+            return 'index.php?' . http_build_query($query_dasar + ['hal' => $hal]);
+        };
+
+        $mulai   = max(1, $halaman - 2);
+        $selesai = min($total_halaman, $halaman + 2);
+    ?>
+    <div class="pagination">
+        <?php if ($halaman > 1): ?>
+            <a href="<?= $buat_url($halaman - 1) ?>" class="page-link" aria-label="Halaman sebelumnya">&lsaquo;</a>
+        <?php endif; ?>
+
+        <?php if ($mulai > 1): ?>
+            <a href="<?= $buat_url(1) ?>" class="page-link">1</a>
+            <?php if ($mulai > 2): ?><span class="page-dots">...</span><?php endif; ?>
+        <?php endif; ?>
+
+        <?php for ($i = $mulai; $i <= $selesai; $i++): ?>
+            <a href="<?= $buat_url($i) ?>" class="page-link <?= $i === $halaman ? 'active' : '' ?>"><?= $i ?></a>
+        <?php endfor; ?>
+
+        <?php if ($selesai < $total_halaman): ?>
+            <?php if ($selesai < $total_halaman - 1): ?><span class="page-dots">...</span><?php endif; ?>
+            <a href="<?= $buat_url($total_halaman) ?>" class="page-link"><?= $total_halaman ?></a>
+        <?php endif; ?>
+
+        <?php if ($halaman < $total_halaman): ?>
+            <a href="<?= $buat_url($halaman + 1) ?>" class="page-link" aria-label="Halaman berikutnya">&rsaquo;</a>
+        <?php endif; ?>
+    </div>
+<?php endif; ?>
     <?php else: ?>
         <div class="empty-state">
             <p>Barang yang kamu cari tidak ditemukan.</p>
