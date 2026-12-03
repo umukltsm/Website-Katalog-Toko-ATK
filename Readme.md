@@ -54,3 +54,4 @@ Pengembangan tahap akhir berfokus pada penyempurnaan aplikasi, pembaruan data in
 - [x] **Penambahan Aset Foto Produk (`assets/img/`):** Melengkapi aset gambar produk untuk mendukung tampilan katalog inventaris.
 - [x] **Penyempurnaan Dashboard Admin:** Menata ulang tampilan dashboard agar ringkasan inventaris dan pengelolaan barang lebih terstruktur.
 - [x] **Penyempurnaan Antarmuka:** Memperbaiki tampilan dan tata letak halaman agar lebih konsisten dan mudah digunakan.
+- [x] **Pembuatan Stylesheet Utama (style.css):** Membuat stylesheet untuk mengatur tampilan visual website, termasuk warna, tipografi, tata letak, dan konsistensi antarmuka.
